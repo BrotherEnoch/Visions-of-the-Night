@@ -1,38 +1,27 @@
-# docker-compose.yml - Visions of the Night (Local Development Mode)
-
+# docker-compose.yml — Visions of the Night — ETERNAL & FINAL (2025)
 services:
-  # ======================= REVERSE PROXY (TRAEFIK) - LOCAL DEV MODE =======================
   traefik:
     image: traefik:v3.1
     container_name: traefik
     restart: unless-stopped
     command:
       - "--api.dashboard=true"
-      - "--api.insecure=true"                    # Dashboard visible at http://localhost:8080
+      - "--api.insecure=true"
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--providers.docker.network=visions-net"
       - "--entrypoints.web.address=:80"
       - "--entrypoints.websecure.address=:443"
-      # HTTPS redirect disabled for local dev â€” no cert warnings!
-      # - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-      # - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
       - "--log.level=INFO"
     ports:
-      - "80:80"           # Your app at http://localhost
-      - "443:443"         # Keep open if you want HTTPS later
-      - "8080:8080"       # Traefik dashboard: http://localhost:8080
+      - "80:80"
+      - "443:443"
+      - "8080:8080"
     volumes:
       - traefik-letsencrypt:/letsencrypt
     networks:
       - visions-net
-    healthcheck:
-      test: ["CMD", "traefik", "healthcheck"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
 
-  # ======================= DATABASES (Always Running) =======================
   postgres:
     image: postgres:16-alpine
     container_name: postgres
@@ -40,15 +29,9 @@ services:
     environment:
       POSTGRES_DB: visions
       POSTGRES_USER: ${DB_USER:-visions_user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-supersecret}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-visions_user} -d visions"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
     networks:
       - visions-net
 
@@ -58,15 +41,9 @@ services:
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-visions_mongo}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-mongosecret}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
     volumes:
       - mongodb-data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
     networks:
       - visions-net
 
@@ -77,30 +54,31 @@ services:
     command: redis-server --save 60 1 --loglevel warning
     volumes:
       - redis-data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     networks:
       - visions-net
 
-  # Keep this for future services
+  dream-service:
+    build:
+      context: ./services/dream-service
+      dockerfile: Dockerfile
+    container_name: dream-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4003
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dream.rule=PathPrefix(`/api/dreams`)"
+      - "traefik.http.routers.dream.entrypoints=web"
+      - "traefik.http.routers.dream.service=dream-service"
+      - "traefik.http.services.dream-service.loadbalancer.server.port=4003"
+    networks:
+      - visions-net
+    depends_on:
+      - postgres
+      - mongodb
+      - redis
 
-  # ======================= FUTURE SERVICES (Leave commented until ready) =======================
-  # auth-service:
-  #   build: ./services/auth-service
-  #   ...
-
-  # dream-service:
-  #   build: ./services/dream-service
-  #   ...
-
-  # interpretation-service:
-  #   build: ./services/interpretation-service
-  #   ...
-
-# ======================= NETWORK & VOLUMES =======================
 networks:
   visions-net:
     driver: bridge
@@ -108,10 +86,6 @@ networks:
 
 volumes:
   postgres-data:
-    driver: local
   mongodb-data:
-    driver: local
   redis-data:
-    driver: local
   traefik-letsencrypt:
-    driver: local

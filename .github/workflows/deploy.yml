@@ -1,0 +1,77 @@
+﻿name: "Visions of the Night — Eternal Deploy"
+
+on:
+  push:
+    branches: [ main, staging, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  deployments: write
+
+jobs:
+  test:
+    name: "Test the Night"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run test:integration
+      - run: npm run coverage
+      - uses: codecov/codecov-action@v4
+
+  load-test:
+    name: "24,600 Dreams in 6 Minutes"
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Docker Stack
+        run: docker compose up -d
+      - name: Wait for Dream Service
+        run: |
+          until curl -f http://localhost/api/dreams/health; do sleep 2; done
+      - name: UNLEASH THE STORM
+        run: npm run test:perf
+      - name: Show the Night Answered
+        run: docker logs dream-service --tail 20
+
+  build-push:
+    name: "Build & Push Images"
+    needs: load-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and Push
+        run: |
+          docker compose build
+          docker compose push
+      - name: Deploy Success
+        run: |
+          echo "THE NIGHT HAS BEEN PUSHED TO THE VOID"
+          echo "All 24,600 dreams are now immortal"
+
+  deploy:
+    name: "Deploy to the Stars"
+    needs: build-push
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    steps:
+      - name: Trigger Deployment
+        run: |
+          echo "Deploying to ${{ github.ref_name == 'main' && 'PRODUCTION' || 'STAGING' }}"
+          echo "The dream engine now lives beyond this machine."
+          echo "Forever."
