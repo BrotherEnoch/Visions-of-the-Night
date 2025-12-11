@@ -1,0 +1,30 @@
+/* src/styles/variables.css */
+:root {
+  /* Primary Palette */
+  --color-purple-500: #a855f7;
+  --color-purple-600: #9333ea;
+  --color-purple-700: #7c3aed;
+
+  /* Backgrounds */
+  --bg-primary: #0f0319;
+  --bg-secondary: #1a0b2e;
+  --bg-card: rgba(17, 8, 33, 0.5);
+
+  /* Borders */
+  --border-primary: #2d1b4d;
+  --border-hover: #7c3aed50;
+
+  /* Text */
+  --text-primary: #f8f9fa;
+  --text-secondary: #e9ecef;
+  --text-muted: #adb5bd;
+
+  /* Gradients */
+  --gradient-primary: linear-gradient(135deg, #7c3aed, #db2777);
+  --gradient-card: linear-gradient(135deg, rgba(124, 58, 237, 0.2), rgba(219, 39, 119, 0.1));
+}
+
+/* Dark mode (default) */
+.dark {
+  /* Same as root for now — all dark */
+}

@@ -1,0 +1,117 @@
+# docker-compose.yml - Visions of the Night (Local Development Mode)
+
+services:
+  # ======================= REVERSE PROXY (TRAEFIK) - LOCAL DEV MODE =======================
+  traefik:
+    image: traefik:v3.1
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      - "--api.dashboard=true"
+      - "--api.insecure=true"                    # Dashboard visible at http://localhost:8080
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=visions-net"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      # HTTPS redirect disabled for local dev — no cert warnings!
+      # - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      # - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--log.level=INFO"
+    ports:
+      - "80:80"           # Your app at http://localhost
+      - "443:443"         # Keep open if you want HTTPS later
+      - "8080:8080"       # Traefik dashboard: http://localhost:8080
+    volumes:
+      - traefik-letsencrypt:/letsencrypt
+    networks:
+      - visions-net
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ======================= DATABASES (Always Running) =======================
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: visions
+      POSTGRES_USER: ${DB_USER:-visions_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-supersecret}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-visions_user} -d visions"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - visions-net
+
+  mongodb:
+    image: mongo:7.0
+    container_name: mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-visions_mongo}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-mongosecret}
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - visions-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - visions-net
+
+  # Keep this for future services
+
+  # ======================= FUTURE SERVICES (Leave commented until ready) =======================
+  # auth-service:
+  #   build: ./services/auth-service
+  #   ...
+
+  # dream-service:
+  #   build: ./services/dream-service
+  #   ...
+
+  # interpretation-service:
+  #   build: ./services/interpretation-service
+  #   ...
+
+# ======================= NETWORK & VOLUMES =======================
+networks:
+  visions-net:
+    driver: bridge
+    name: visions-network
+
+volumes:
+  postgres-data:
+    driver: local
+  mongodb-data:
+    driver: local
+  redis-data:
+    driver: local
+  traefik-letsencrypt:
+    driver: local

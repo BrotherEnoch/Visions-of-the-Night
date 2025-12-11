@@ -1,0 +1,19 @@
+/* src/styles/themes.css */
+.theme-light {
+  --bg-primary: #f8f9fa;
+  --bg-secondary: #e9ecef;
+  --bg-card: rgba(255, 255, 255, 0.8);
+  --border-primary: #dee2e6;
+  --border-hover: #6c757d50;
+  --text-primary: #212529;
+  --text-secondary: #495057;
+  --text-muted: #6c757d;
+  --gradient-primary: linear-gradient(135deg, #6c63ff, #ff6b6b);
+  --gradient-card: linear-gradient(135deg, rgba(108, 99, 255, 0.2), rgba(255, 107, 107, 0.1));
+}
+
+/* Apply theme class to html or body */
+html.light,
+html .theme-light {
+  @apply theme-light;
+}

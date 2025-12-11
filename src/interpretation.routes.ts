@@ -1,0 +1,4 @@
+import { Router } from "express";
+const router = Router();
+router.post("/", (req, res) => res.json({ message: "Interpretation started — the Spirit is speaking..." }));
+export default router;

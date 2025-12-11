@@ -1,0 +1,790 @@
+# src/docs/openapi.yaml
+openapi: 3.1.0
+info:
+  title: Visions of the Night API
+  description: Where dreams meet divine interpretation · Full hybrid PostgreSQL + MongoDB backend
+  version: 1.0.0
+  contact:
+    name: Visions of the Night
+    url: https://visionsofthenight.app
+  license:
+    name: Proprietary
+
+servers:
+  - url: https://api.visionsofthenight.app/v1
+    description: Production
+  - url: http://localhost:3000/v1
+    description: Local development
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    # ==================== COMMON ====================
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+        code:
+          type: string
+      required: [success, message]
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+
+    # ==================== AUTH ====================
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        firstName:
+          type: string
+        lastName:
+          type: string
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserProfile'
+
+    UserProfile:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        subscriptionTier:
+          type: string
+          enum: [free, pro, lifetime]
+
+    # ==================== DREAMS ====================
+    CreateDreamRequest:
+      type: object
+      required: [description]
+      properties:
+        title:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          minLength: 10
+        dreamDate:
+          type: string
+          format: date
+        emotionalContext:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+        lifeSituation:
+          type: string
+        recurring:
+          type: boolean
+          default: false
+
+    DreamResponse:
+      type: object
+      properties:
+        dreamId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        dreamDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [pending, interpreted, archived]
+        createdAt:
+          type: string
+          format: date-time
+
+    # ==================== INTERPRETATIONS ====================
+    Perspective:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [literal, symbolic, prophetic, psychological]
+        analysis:
+          type: string
+        keyPoints:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        encouragements:
+          type: array
+          items:
+            type: string
+        actionItems:
+          type: array
+          items:
+            type: string
+
+    BiblicalConnection:
+      type: object
+      properties:
+        verse:
+          type: string
+        explanation:
+          type: string
+        relevance:
+          type: number
+          minimum: 0
+          maximum: 1
+
+    SymbolAnalysis:
+      type: object
+      properties:
+        symbol:
+          type: string
+        occurrences:
+          type: integer
+        biblicalConnections:
+          type: array
+          items:
+            $ref: '#/components/schemas/BiblicalConnection'
+        psychologicalMeaning:
+          type: string
+        culturalContext:
+          type: string
+
+    FullInterpretation:
+      type: object
+      properties:
+        interpretationId:
+          type: string
+          format: uuid
+        dreamId:
+          type: string
+          format: uuid
+        perspectives:
+          type: array
+          items:
+            $ref: '#/components/schemas/Perspective'
+        symbolAnalysis:
+          type: array
+          items:
+            $ref: '#/components/schemas/SymbolAnalysis'
+        thematicAnalysis:
+          type: object
+          properties:
+            mainThemes:
+              type: array
+              items:
+                type: string
+            spiritualSignificance:
+              type: string
+            practicalApplication:
+              type: string
+        aiMetadata:
+          type: object
+          properties:
+            model:
+              type: string
+            promptVersion:
+              type: string
+            temperature:
+              type: number
+            tokens:
+              type: integer
+            processingTime:
+              type: number
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ==================== AUTH ====================
+  /auth/register:
+    post:
+      summary: Register new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /auth/login:
+    post:
+      summary: Login
+      requestBody:
+        $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /auth/logout:
+    post:
+      summary: Logout (invalidate refresh token)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logged out
+
+  /auth/refresh-token:
+    post:
+      summary: Refresh access token
+      responses:
+        '200':
+          description: New tokens issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /auth/forgot-password:
+    post:
+      summary: Request password reset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Reset email sent
+
+  /auth/reset-password:
+    post:
+      summary: Reset password with token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Password reset successful
+
+  /auth/verify-email:
+    get:
+      summary: Verify email with token
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Email verified
+
+  /auth/me:
+    get:
+      summary: Get current user profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+
+  # ==================== DREAMS ====================
+  /dreams:
+    post:
+      summary: Record a new dream
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDreamRequest'
+      responses:
+        '201':
+          description: Dream recorded · interpretation queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DreamResponse'
+
+    get:
+      summary: List user's dreams
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, interpreted, archived]
+      responses:
+        '200':
+          description: Paginated dream list
+
+  /dreams/{id}:
+    get:
+      summary: Get specific dream
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Full dream with rich content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DreamResponse'
+
+    put:
+      summary: Update dream
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDreamRequest'
+      responses:
+        '200':
+          description: Dream updated
+
+    delete:
+      summary: Delete dream
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Dream deleted
+
+  /dreams/{id}/voice:
+    post:
+      summary: Upload voice recording
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                audio:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Transcription started
+
+  /dreams/search:
+    post:
+      summary: Full-text search dreams
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+                filters:
+                  type: object
+      responses:
+        '200':
+          description: Search results
+
+  /dreams/statistics:
+    get:
+      summary: Dream statistics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Stats · streak, most common symbols, emotions
+
+  # ==================== INTERPRETATIONS ====================
+  /interpretations/{dreamId}:
+    get:
+      summary: Get rich AI interpretation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: dreamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Full multi-perspective interpretation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FullInterpretation'
+
+  /interpretations/{id}/regenerate:
+    post:
+      summary: Regenerate interpretation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: New interpretation queued
+
+  /interpretations/{id}/feedback:
+    post:
+      summary: Submit interpretation feedback
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+      responses:
+        '200':
+          description: Feedback recorded
+
+  /interpretations/{id}/export:
+    get:
+      summary: Export interpretation as PDF
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: PDF file
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+  # ==================== SYMBOLS ====================
+  /symbols:
+    get:
+      summary: List all symbols
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Paginated symbol library
+
+  /symbols/{id}:
+    get:
+      summary: Get detailed symbol meaning
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Full biblical, cultural, psychological meaning
+
+  /symbols/search:
+    post:
+      summary: Search symbols
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+      responses:
+        '200':
+          description: Matching symbols
+
+  /symbols/categories:
+    get:
+      summary: Get symbol categories
+      responses:
+        '200':
+          description: List of categories
+
+  /symbols/{id}/related:
+    get:
+      summary: Get related symbols
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Related symbols
+
+  /symbols/popular:
+    get:
+      summary: Most frequently appearing symbols
+      responses:
+        '200':
+          description: Top symbols across all users
+
+  # ==================== BIBLE ====================
+  /bible/verses/{reference}:
+    get:
+      summary: Get verse by reference
+      parameters:
+        - name: reference
+          in: path
+          required: true
+          schema:
+            type: string
+          example: John 3:16
+        - name: translation
+          in: query
+          schema:
+            type: string
+            default: NIV
+      responses:
+        '200':
+          description: Verse text + metadata
+
+  /bible/search:
+    post:
+      summary: Search Bible
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+                translation:
+                  type: string
+      responses:
+        '200':
+          description: Search results
+
+  /bible/books:
+    get:
+      summary: List all Bible books
+      responses:
+        '200':
+          description: Books with chapter counts
+
+  /bible/translations:
+    get:
+      summary: Available translations
+      responses:
+        '200':
+          description: List of supported versions
+
+  # ==================== HISTORY & PATTERNS ====================
+  /history:
+    get:
+      summary: Dream journal history
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: All dreams in chronological order
+
+  /history/timeline:
+    get:
+      summary: Visual timeline
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Timeline data for frontend
+
+  /history/patterns:
+    get:
+      summary: Detected recurring patterns
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Symbols, themes, emotional cycles
+
+  /analytics/overview:
+    get:
+      summary: Personal analytics dashboard
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Streak, mood trends, symbol frequency
+
+  /export:
+    post:
+      summary: Export all user data
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: ZIP with JSON + PDF journal
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+
+  # ==================== NOTES ====================
+  /dreams/{dreamId}/notes:
+    post:
+      summary: Add note to dream
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: dreamId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+         
